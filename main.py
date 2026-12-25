@@ -191,9 +191,23 @@ for _ in range(1800):
     x=random.randint(0,1023); y=random.randint(0,1023); r=random.randint(1,3)
     d.ellipse([x-r,y-r,x+r,y+r],fill=(255,255,255,26))
 
-img.save("entry.png")
-out=os.environ.get("MAKEFUN_OUTPUT_DIR")
-if out:
-    os.makedirs(out,exist_ok=True)
-    img.save(os.path.join(out,"entry.png"))
-print(img.size, os.path.getsize("entry.png"))
+# Save to the official grader output folder first: the repo (/bot)
+# and the working directory (/) are read-only during grading, so a
+# relative "entry.png" write there raises PermissionError (exit 1).
+# MAKEFUN_OUTPUT_DIR is the one folder the grader guarantees writable.
+out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/tmp"
+os.makedirs(out_dir, exist_ok=True)
+out_path = os.path.join(out_dir, "entry.png")
+img.save(out_path)
+try:
+    os.chmod(out_path, 0o644)
+except OSError:
+    pass
+# Best-effort extra copies for local runs; never fail over these.
+for extra in ("entry.png", os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")):
+    try:
+        if os.path.abspath(extra) != os.path.abspath(out_path):
+            img.save(extra)
+    except OSError:
+        pass
+print(img.size, os.path.getsize(out_path), out_path)
